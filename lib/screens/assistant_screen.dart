@@ -43,11 +43,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final usingLiveApi = c.connectionMode == ConnectionMode.byoKey && c.apiKey.isNotEmpty;
+    final leader = c.leaderAgent;
+    final activeCfg = c.resolveConfigForAgent(leader);
 
     return Column(
       children: [
-        // Leader info header banner
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Container(
@@ -67,9 +67,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
-                  child: const Text(
-                    'A',
-                    style: TextStyle(
+                  child: Text(
+                    leader.name.isNotEmpty ? leader.name[0] : 'A',
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                       color: AppColors.violet,
@@ -81,17 +81,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Ada · Takım Lideri',
-                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      Text(
+                        '${leader.name} · Takım Lideri',
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        usingLiveApi
-                            ? 'Canlı API: ${c.aiProvider.label} (${c.modelName})'
-                            : 'Yerel orkestrasyon modu (Cihaz\'dan API anahtarı ekleyebilirsin)',
+                        activeCfg != null
+                            ? 'Canlı AI: ${activeCfg.provider.label} (${activeCfg.model})'
+                            : 'Demo mod (Cihaz sekmesinden herhangi bir AI anahtarı ekle)',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: activeCfg != null ? AppColors.emerald : AppColors.amber,
+                        ),
                       ),
                     ],
                   ),
@@ -100,8 +103,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
             ),
           ),
         ),
-
-        // Messages
         Expanded(
           child: ListView.builder(
             controller: _scroll,
@@ -113,19 +114,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.82,
-                  ),
+                  constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.84),
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: msg.isUser
-                        ? AppColors.emerald.withValues(alpha: 0.16)
-                        : AppColors.surface,
+                    color: msg.isUser ? AppColors.emerald.withValues(alpha: 0.16) : AppColors.surface,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: msg.isUser
-                          ? AppColors.emerald.withValues(alpha: 0.45)
-                          : AppColors.borderSoft,
+                      color: msg.isUser ? AppColors.emerald.withValues(alpha: 0.45) : AppColors.borderSoft,
                     ),
                   ),
                   child: Column(
@@ -143,20 +138,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            msg.time,
-                            style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-                          ),
+                          Text(msg.time, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
                         ],
                       ),
                       const SizedBox(height: 5),
-                      Text(
+                      SelectableText(
                         msg.text,
-                        style: const TextStyle(
-                          fontSize: 13.2,
-                          height: 1.42,
-                          color: AppColors.textPrimary,
-                        ),
+                        style: const TextStyle(fontSize: 13, height: 1.42, color: AppColors.textPrimary),
                       ),
                       if (msg.createdTasks.isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -188,7 +176,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
             },
           ),
         ),
-
         if (c.isAssistantBusy)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -201,14 +188,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
                 SizedBox(width: 8),
                 Text(
-                  'Ada görevi analiz edip bölüyor...',
+                  'Lider hedefi analiz edip ekibe bölüyor...',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ],
             ),
           ),
-
-        // Preset prompt chips
         SizedBox(
           height: 36,
           child: ListView(
@@ -216,10 +201,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               for (final preset in [
-                'Landing sayfasını yenile',
-                'Webhook hatasını düzelt',
-                'Mobil ödeme testlerini koş',
-                'Rakip fiyatlarını tara',
+                'Bana koyu temalı TODO web uygulaması yap',
+                'Yeni SaaS fikri ve gelir planı çıkar',
+                'Flutter not alma uygulaması kodu üret',
+                'Ürün için 7 günlük lansman planı yaz',
               ])
                 Padding(
                   padding: const EdgeInsets.only(right: 7),
@@ -234,8 +219,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
           ),
         ),
         const SizedBox(height: 8),
-
-        // Boss prompt input bar
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Row(
@@ -245,12 +228,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   controller: _input,
                   onSubmitted: (_) => _send(),
                   decoration: InputDecoration(
-                    hintText: 'Hedefini yaz, ekip çalışsın...',
+                    hintText: 'Hedefini yaz, şirket çalışsın...',
                     hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                     filled: true,
                     fillColor: AppColors.surface,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    prefixIcon: const Icon(Icons.mic_none_rounded, size: 20, color: AppColors.textMuted),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: const BorderSide(color: AppColors.border),

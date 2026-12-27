@@ -3,9 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:agentspace_mobile/main.dart';
 
 void main() {
-  testWidgets('AgentSpace Mobile renders Ofis tab and bottom navigation', (tester) async {
+  testWidgets('AgentSpace Mobile v2 renders company shell and 6 tabs', (tester) async {
     await tester.pumpWidget(const AgentSpaceMobileApp());
-    expect(find.text('AgentSpace'), findsOneWidget);
+    expect(find.text('Benim AI Şirketim'), findsWidgets);
     expect(find.text('Ofis'), findsOneWidget);
     expect(find.text('Çalışma'), findsOneWidget);
     expect(find.text('Görev'), findsOneWidget);

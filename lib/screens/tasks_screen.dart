@@ -54,8 +54,9 @@ class _TasksScreenState extends State<TasksScreen> {
   void _showNewTaskSheet() {
     final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    TaskPriority priority = TaskPriority.medium;
-    String? assignedId = 'nova';
+    TaskPriority priority = TaskPriority.high;
+    String? assignedId = widget.controller.agents.first.id;
+    bool autoRun = true;
 
     showModalBottomSheet(
       context: context,
@@ -68,12 +69,7 @@ class _TasksScreenState extends State<TasksScreen> {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             return Padding(
-              padding: EdgeInsets.fromLTRB(
-                18,
-                16,
-                18,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
+              padding: EdgeInsets.fromLTRB(18, 16, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,16 +94,16 @@ class _TasksScreenState extends State<TasksScreen> {
                     controller: titleCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Görev başlığı',
-                      hintText: 'Örn: Ödeme sayfası mobil düzeltme',
+                      hintText: 'Örn: Koyu temalı hesap makinesi web app yap',
                       border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: descCtrl,
-                    maxLines: 2,
+                    maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'Açıklama',
+                      labelText: 'Detaylı tarif',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -142,7 +138,6 @@ class _TasksScreenState extends State<TasksScreen> {
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                           ),
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Sonra ata')),
                             for (final a in widget.controller.agents)
                               DropdownMenuItem(value: a.id, child: Text(a.name)),
                           ],
@@ -151,7 +146,17 @@ class _TasksScreenState extends State<TasksScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 6),
+                  Material(
+                    color: Colors.transparent,
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Oluşturur oluşturmaz AI ile çalıştır', style: TextStyle(fontSize: 13)),
+                      value: autoRun,
+                      onChanged: (v) => setModalState(() => autoRun = v),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -160,11 +165,10 @@ class _TasksScreenState extends State<TasksScreen> {
                         if (t.isEmpty) return;
                         widget.controller.createTask(
                           title: t,
-                          description: descCtrl.text.trim().isEmpty
-                              ? 'Telefondan oluşturuldu.'
-                              : descCtrl.text.trim(),
+                          description: descCtrl.text.trim().isEmpty ? t : descCtrl.text.trim(),
                           priority: priority,
                           agentId: assignedId,
+                          autoRun: autoRun,
                         );
                         Navigator.pop(ctx);
                       },
@@ -173,8 +177,11 @@ class _TasksScreenState extends State<TasksScreen> {
                         foregroundColor: const Color(0xFF052E16),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      icon: const Icon(Icons.add_task_rounded),
-                      label: const Text('Görevi Oluştur', style: TextStyle(fontWeight: FontWeight.w700)),
+                      icon: const Icon(Icons.rocket_launch_rounded, size: 18),
+                      label: Text(
+                        autoRun ? 'Oluştur ve Çalıştır' : 'Görevi Kaydet',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ],
@@ -189,9 +196,7 @@ class _TasksScreenState extends State<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    final filtered = _filter == null
-        ? c.tasks
-        : c.tasks.where((t) => t.status == _filter).toList();
+    final filtered = _filter == null ? c.tasks : c.tasks.where((t) => t.status == _filter).toList();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -231,9 +236,7 @@ class _TasksScreenState extends State<TasksScreen> {
               itemCount: filtered.length,
               itemBuilder: (context, idx) {
                 final task = filtered[idx];
-                final agent = task.assignedAgentId != null
-                    ? c.getAgent(task.assignedAgentId!)
-                    : null;
+                final agent = task.assignedAgentId != null ? c.getAgent(task.assignedAgentId!) : null;
                 final sColor = _statusColor(task.status);
                 final pColor = _priorityColor(task.priority);
 
@@ -268,11 +271,7 @@ class _TasksScreenState extends State<TasksScreen> {
                             ),
                             child: Text(
                               _priorityLabel(task.priority),
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: pColor,
-                              ),
+                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: pColor),
                             ),
                           ),
                           const Spacer(),
@@ -284,41 +283,29 @@ class _TasksScreenState extends State<TasksScreen> {
                             ),
                             child: Text(
                               task.status.label,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: sColor,
-                              ),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: sColor),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        task.title,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
+                      Text(task.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
-                      Text(
-                        task.description,
-                        style: const TextStyle(fontSize: 12.2, color: AppColors.textSecondary),
-                      ),
+                      Text(task.description, style: const TextStyle(fontSize: 12.2, color: AppColors.textSecondary)),
                       if (task.evidence != null) ...[
                         const SizedBox(height: 8),
                         Row(
                           children: [
                             const Icon(Icons.verified_rounded, size: 14, color: AppColors.emerald),
                             const SizedBox(width: 5),
-                            Text(
-                              task.evidence!,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.emerald,
+                            Expanded(
+                              child: Text(
+                                task.evidence!,
+                                style: const TextStyle(
+                                  fontSize: 11.3,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.emerald,
+                                ),
                               ),
                             ),
                           ],
@@ -342,35 +329,27 @@ class _TasksScreenState extends State<TasksScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              agent.name,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
+                              '${agent.name} (${agent.provider.shortLabel})',
+                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                             ),
-                          ] else
-                            const Text(
-                              'Atanmamış',
-                              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                            ),
+                          ],
                           const Spacer(),
-                          if (task.status != TaskStatus.done)
-                            TextButton.icon(
-                              onPressed: () => c.advanceTask(task.code),
-                              style: TextButton.styleFrom(
+                          if (task.status == TaskStatus.pending || task.status == TaskStatus.review)
+                            FilledButton.tonalIcon(
+                              onPressed: () => c.runTaskWithAi(task.code),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.emerald.withValues(alpha: 0.16),
                                 foregroundColor: AppColors.emerald,
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               ),
-                              icon: const Icon(Icons.fast_forward_rounded, size: 15),
-                              label: Text(
-                                task.status == TaskStatus.pending
-                                    ? 'Başlat'
-                                    : task.status == TaskStatus.inProgress
-                                        ? 'İncelemeye Al'
-                                        : 'Kanıtla Kapat',
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
+                              icon: const Icon(Icons.play_arrow_rounded, size: 16),
+                              label: const Text('AI Çalıştır', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            )
+                          else if (task.status == TaskStatus.done && task.generatedFileIds.isNotEmpty)
+                            TextButton.icon(
+                              onPressed: () => c.setTab(1),
+                              icon: const Icon(Icons.folder_open_rounded, size: 15),
+                              label: Text('${task.generatedFileIds.length} dosya', style: const TextStyle(fontSize: 11.5)),
                             ),
                         ],
                       ),
@@ -387,11 +366,7 @@ class _TasksScreenState extends State<TasksScreen> {
 }
 
 class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _FilterPill({required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;

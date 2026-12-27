@@ -15,6 +15,13 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   final Set<String> _expandedIds = {};
+  final TextEditingController _memCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _memCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +31,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        // Metrics summary grid
+        // Summary tiles
         Row(
           children: [
             Expanded(
@@ -35,26 +42,112 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 icon: Icons.verified_outlined,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _SummaryTile(
+                label: 'Üretilen Dosya',
+                value: '${c.workspaceFiles.length}',
+                accent: AppColors.cyan,
+                icon: Icons.folder_copy_outlined,
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: _SummaryTile(
                 label: 'Toplam Jeton',
                 value: c.formattedTotalTokens,
-                accent: AppColors.cyan,
-                icon: Icons.bolt_rounded,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _SummaryTile(
-                label: 'API Karşılığı',
-                value: '\$${c.totalCost.toStringAsFixed(2)}',
                 accent: AppColors.violet,
-                icon: Icons.analytics_outlined,
+                icon: Icons.bolt_rounded,
               ),
             ),
           ],
         ),
+        const SizedBox(height: 18),
+
+        // Persistent Company Memory Rules
+        const Text(
+          'ŞİRKET HAFIZASI (KALICI KURALLAR)',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.9,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Aktif kurallar her gerçek AI görevine ve Asistan isteğine otomatik eklenir.',
+          style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _memCtrl,
+                decoration: InputDecoration(
+                  hintText: 'Örn: Tüm uygulamalarda koyu tema kullan',
+                  hintStyle: const TextStyle(fontSize: 12.2, color: AppColors.textMuted),
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppColors.borderSoft),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              onPressed: () {
+                if (_memCtrl.text.trim().isEmpty) return;
+                c.addMemoryRule(_memCtrl.text);
+                _memCtrl.clear();
+              },
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.violet,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.add_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final rule in c.memoryRules)
+          Container(
+            margin: const EdgeInsets.only(bottom: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.borderSoft),
+            ),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: rule.enabled,
+                  onChanged: (_) => c.toggleMemoryRule(rule.id),
+                ),
+                Expanded(
+                  child: Text(
+                    rule.text,
+                    style: TextStyle(
+                      fontSize: 12.2,
+                      color: rule.enabled ? AppColors.textPrimary : AppColors.textMuted,
+                      decoration: rule.enabled ? null : TextDecoration.lineThrough,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 17, color: AppColors.textMuted),
+                  onPressed: () => c.removeMemoryRule(rule.id),
+                ),
+              ],
+            ),
+          ),
+
+        // Evidence Reports
         const SizedBox(height: 18),
         const Text(
           'KANIT RAPORLARI',
@@ -66,21 +159,34 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
         ),
         const SizedBox(height: 10),
-
-        for (final report in c.reports)
-          _ReportCard(
-            report: report,
-            expanded: _expandedIds.contains(report.id),
-            onToggle: () {
-              setState(() {
-                if (_expandedIds.contains(report.id)) {
-                  _expandedIds.remove(report.id);
-                } else {
-                  _expandedIds.add(report.id);
-                }
-              });
-            },
-          ),
+        if (c.reports.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderSoft),
+            ),
+            child: const Text(
+              'Henüz rapor yok. Görev sekmesinden bir görevi çalıştırdığında kanıtlı rapor burada oluşur.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+          )
+        else
+          for (final report in c.reports)
+            _ReportCard(
+              report: report,
+              expanded: _expandedIds.contains(report.id),
+              onToggle: () {
+                setState(() {
+                  if (_expandedIds.contains(report.id)) {
+                    _expandedIds.remove(report.id);
+                  } else {
+                    _expandedIds.add(report.id);
+                  }
+                });
+              },
+            ),
       ],
     );
   }
@@ -113,19 +219,9 @@ class _SummaryTile extends StatelessWidget {
         children: [
           Icon(icon, size: 16, color: accent),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textPrimary,
-            ),
-          ),
+          Text(value, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
-          ),
+          Text(label, style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
         ],
       ),
     );
@@ -133,11 +229,7 @@ class _SummaryTile extends StatelessWidget {
 }
 
 class _ReportCard extends StatelessWidget {
-  const _ReportCard({
-    required this.report,
-    required this.expanded,
-    required this.onToggle,
-  });
+  const _ReportCard({required this.report, required this.expanded, required this.onToggle});
 
   final ReportItem report;
   final bool expanded;
@@ -170,100 +262,30 @@ class _ReportCard extends StatelessWidget {
                     ),
                     child: Text(
                       'PASS · ${report.checksBadge}',
-                      style: const TextStyle(
-                        fontSize: 9.8,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.emerald,
-                      ),
+                      style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w800, color: AppColors.emerald),
                     ),
                   ),
                   const Spacer(),
                   Text(
                     report.taskCode,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontFamily: 'monospace',
-                      color: AppColors.textMuted,
-                    ),
+                    style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace', color: AppColors.textMuted),
                   ),
                 ],
               ),
-              const SizedBox(height: 9),
-              Text(
-                report.title,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
+              const SizedBox(height: 8),
+              Text(report.title, style: const TextStyle(fontSize: 14.2, fontWeight: FontWeight.w700)),
               const SizedBox(height: 5),
               Text(
                 report.summary,
-                style: const TextStyle(fontSize: 12.5, height: 1.4, color: AppColors.textSecondary),
+                style: const TextStyle(fontSize: 12.2, height: 1.4, color: AppColors.textSecondary),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Text(
-                    'Ajan: ${report.agentName}',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${(report.tokensUsed / 1000).toStringAsFixed(1)}K jeton · ~\$${report.costUsd.toStringAsFixed(2)}',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    size: 18,
-                    color: AppColors.textMuted,
-                  ),
-                ],
-              ),
-              if (expanded) ...[
-                const Divider(height: 20),
-                const Text(
-                  'Değişen dosyalar:',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
+              if (expanded && report.filesChanged.isNotEmpty) ...[
+                const Divider(height: 18),
                 for (final f in report.filesChanged)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      '• $f',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontFamily: 'monospace',
-                        color: AppColors.cyan,
-                      ),
-                    ),
+                  Text(
+                    '• $f',
+                    style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: AppColors.cyan),
                   ),
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF060A12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.borderSoft),
-                  ),
-                  child: Text(
-                    report.diffPreview,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11,
-                      height: 1.45,
-                      color: Color(0xFF93C5FD),
-                    ),
-                  ),
-                ),
               ],
             ],
           ),

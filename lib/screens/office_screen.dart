@@ -23,36 +23,326 @@ class OfficeScreen extends StatelessWidget {
     }
   }
 
+  void _showHireDialog(BuildContext context) {
+    final nameCtrl = TextEditingController();
+    final roleCtrl = TextEditingController();
+    final deptCtrl = TextEditingController(text: 'Ürün');
+    final modelCtrl = TextEditingController();
+    final promptCtrl = TextEditingController();
+    AiProvider provider = controller.activeProvider;
+    bool autoApprove = controller.fullAccessMode;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(18, 16, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Yeni AI Çalışan İşe Al',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: nameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Adı',
+                          hintText: 'Örn: Deniz',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: deptCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Departman',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: roleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Rolü / Uzmanlığı',
+                    hintText: 'Örn: Flutter & Android Geliştirici',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<AiProvider>(
+                  initialValue: provider,
+                  decoration: const InputDecoration(
+                    labelText: 'AI Motoru (Sağlayıcı)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final p in AiProvider.values)
+                      DropdownMenuItem(value: p, child: Text(p.label)),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      setModalState(() {
+                        provider = v;
+                        modelCtrl.text = v.defaultModel;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: modelCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Model (opsiyonel)',
+                    hintText: provider.defaultModel,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: promptCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Sistem Talimatı / Kişilik',
+                    hintText: 'Örn: Üretime hazır Dart/Flutter kodu yaz ve test ekle.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Material(
+                  color: Colors.transparent,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Tam Erişim (Otomatik Onay)', style: TextStyle(fontSize: 13)),
+                    value: autoApprove,
+                    onChanged: (v) => setModalState(() => autoApprove = v),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      if (nameCtrl.text.trim().isEmpty || roleCtrl.text.trim().isEmpty) return;
+                      controller.hireAgent(
+                        name: nameCtrl.text,
+                        role: roleCtrl.text,
+                        department: deptCtrl.text,
+                        provider: provider,
+                        model: modelCtrl.text,
+                        systemPrompt: promptCtrl.text,
+                        permissions: AgentPermissions(autoApprove: autoApprove),
+                      );
+                      Navigator.pop(ctx);
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.emerald,
+                      foregroundColor: const Color(0xFF052E16),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                    label: const Text('İşe Al', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAgentSettings(BuildContext context, AgentModel agent) {
+    AiProvider provider = agent.provider;
+    final modelCtrl = TextEditingController(text: agent.customModel ?? '');
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${agent.name} · ${agent.role}',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<AiProvider>(
+                initialValue: provider,
+                decoration: const InputDecoration(
+                  labelText: 'Atanmış AI Motoru',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final p in AiProvider.values)
+                    DropdownMenuItem(value: p, child: Text(p.label)),
+                ],
+                onChanged: (v) {
+                  if (v != null) setModalState(() => provider = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: modelCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Özel Model (opsiyonel)',
+                  hintText: provider.defaultModel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        controller.updateAgentProvider(agent.id, provider, customModel: modelCtrl.text);
+                        Navigator.pop(ctx);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.emerald,
+                        foregroundColor: const Color(0xFF052E16),
+                      ),
+                      child: const Text('Kaydet'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      controller.selectAgent(agent.id, openWorkTab: true);
+                    },
+                    child: const Text('Terminal'),
+                  ),
+                  if (!agent.isLeader && controller.agents.length > 1) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () {
+                        controller.removeAgent(agent.id);
+                        Navigator.pop(ctx);
+                      },
+                      color: AppColors.red,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        // Top live summary strip
-        Row(
-          children: [
-            _MetricPill(
-              icon: Icons.groups_rounded,
-              label: '${controller.workingCount}/${controller.agents.length} ÇALIŞIYOR',
-              color: AppColors.emerald,
-            ),
-            const SizedBox(width: 8),
-            _MetricPill(
-              icon: Icons.bolt_rounded,
-              label: '${controller.formattedTotalTokens} jeton',
-              color: AppColors.cyan,
-            ),
-            const Spacer(),
-            Text(
-              '~\$${controller.totalCost.toStringAsFixed(2)}',
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
-                fontFeatures: [FontFeature.tabularFigures()],
+        // Company header card
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.borderSoft),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      controller.companyName,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      controller.hasAnyRealApiKey
+                          ? '${controller.configuredProviderCount} AI anahtarı bağlı · Gerçek mod'
+                          : 'API anahtarı eklenmedi · Demo mod (Cihaz\'dan ekle)',
+                      style: TextStyle(
+                        fontSize: 11.2,
+                        color: controller.hasAnyRealApiKey ? AppColors.emerald : AppColors.amber,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              FilledButton.tonalIcon(
+                onPressed: () => _showHireDialog(context),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.emerald.withValues(alpha: 0.16),
+                  foregroundColor: AppColors.emerald,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                label: const Text('İşe Al', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Quick mode pills: Autopilot + Full Access + Tokens
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              FilterChip(
+                selected: controller.autopilotEnabled,
+                label: const Text('Otopilot'),
+                avatar: const Icon(Icons.bolt_rounded, size: 15),
+                selectedColor: AppColors.violet.withValues(alpha: 0.25),
+                onSelected: controller.setAutopilot,
+              ),
+              const SizedBox(width: 8),
+              FilterChip(
+                selected: controller.fullAccessMode,
+                label: const Text('Tam Erişim'),
+                avatar: const Icon(Icons.lock_open_rounded, size: 15),
+                selectedColor: AppColors.emerald.withValues(alpha: 0.22),
+                onSelected: controller.setFullAccessMode,
+              ),
+              const SizedBox(width: 8),
+              _MetricPill(
+                icon: Icons.folder_copy_outlined,
+                label: '${controller.workspaceFiles.length} dosya',
+                color: AppColors.cyan,
+              ),
+              const SizedBox(width: 8),
+              _MetricPill(
+                icon: Icons.groups_rounded,
+                label: '${controller.workingCount}/${controller.agents.length} aktif',
+                color: AppColors.emerald,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 12),
 
@@ -61,20 +351,18 @@ class OfficeScreen extends StatelessWidget {
           agents: controller.agents,
           selectedAgentId: controller.selectedAgentId,
           killSwitchActive: controller.killSwitchActive,
-          onAgentTap: (agent) {
-            controller.selectAgent(agent.id, openWorkTab: true);
-          },
+          onAgentTap: (agent) => controller.selectAgent(agent.id, openWorkTab: true),
         ),
         const SizedBox(height: 6),
         const Text(
-          'İpucu: Bir ajana dokunarak canlı terminalini açabilirsin.',
-          style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+          'Ajana dokun: canlı terminalini aç · Ayar ikonuna dokun: AI motorunu değiştir.',
+          style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           textAlign: TextAlign.center,
         ),
 
         // Pending Approvals section
         if (controller.approvals.isNotEmpty) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           for (final apr in controller.approvals)
             Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -87,87 +375,35 @@ class OfficeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.shield_outlined, size: 16, color: AppColors.amber),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'ONAY BEKLİYOR',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          color: AppColors.amber,
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.amber.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          apr.riskLevel,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.amber,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
                   Text(
-                    '${apr.agentName}: ${apr.actionTitle}',
+                    'ONAY BEKLİYOR · ${apr.agentName}',
                     style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.amber,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    apr.detail,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 6),
+                  Text(apr.actionTitle, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () {
-                            controller.approveRequest(apr.id);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('${apr.agentName} izni onaylandı.')),
-                            );
-                          },
+                        child: FilledButton(
+                          onPressed: () => controller.approveRequest(apr.id),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.emerald,
                             foregroundColor: const Color(0xFF052E16),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
                           ),
-                          icon: const Icon(Icons.check_rounded, size: 17),
-                          label: const Text('Onayla', style: TextStyle(fontWeight: FontWeight.w700)),
+                          child: const Text('Onayla'),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            controller.rejectRequest(apr.id);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('${apr.agentName} izni reddedildi.')),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.red,
-                            side: BorderSide(color: AppColors.red.withValues(alpha: 0.55)),
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                          ),
-                          icon: const Icon(Icons.close_rounded, size: 17),
-                          label: const Text('Reddet', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: OutlinedButton(
+                          onPressed: () => controller.rejectRequest(apr.id),
+                          style: OutlinedButton.styleFrom(foregroundColor: AppColors.red),
+                          child: const Text('Reddet'),
                         ),
                       ),
                     ],
@@ -177,58 +413,8 @@ class OfficeScreen extends StatelessWidget {
             ),
         ],
 
-        // Active Delegation Progress card
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.borderSoft),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.account_tree_rounded, size: 15, color: AppColors.violet),
-                  SizedBox(width: 6),
-                  Text(
-                    'DELEGASYON · landing yenileme',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
-                      color: AppColors.violet,
-                    ),
-                  ),
-                  Spacer(),
-                  Text(
-                    '2/4 alt-görev',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: const LinearProgressIndicator(
-                  value: 0.5,
-                  minHeight: 7,
-                  backgroundColor: AppColors.surfaceElevated,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.violet),
-                ),
-              ),
-            ],
-          ),
-        ),
-
         // Roster cards
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
         Row(
           children: [
             const Text(
@@ -242,7 +428,7 @@ class OfficeScreen extends StatelessWidget {
             ),
             const Spacer(),
             Text(
-              '${controller.agents.length} ajan',
+              '${controller.agents.length} çalışan · ${controller.formattedTotalTokens} jeton',
               style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
           ],
@@ -254,6 +440,7 @@ class OfficeScreen extends StatelessWidget {
             statusColor: _statusColor(agent.status),
             isSelected: agent.id == controller.selectedAgentId,
             onTap: () => controller.selectAgent(agent.id, openWorkTab: true),
+            onEdit: () => _showAgentSettings(context, agent),
           ),
       ],
     );
@@ -261,11 +448,7 @@ class OfficeScreen extends StatelessWidget {
 }
 
 class _MetricPill extends StatelessWidget {
-  const _MetricPill({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+  const _MetricPill({required this.icon, required this.label, required this.color});
 
   final IconData icon;
   final String label;
@@ -274,7 +457,7 @@ class _MetricPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -287,11 +470,7 @@ class _MetricPill extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),
@@ -305,12 +484,14 @@ class _AgentRosterCard extends StatelessWidget {
     required this.statusColor,
     required this.isSelected,
     required this.onTap,
+    required this.onEdit,
   });
 
   final AgentModel agent;
   final Color statusColor;
   final bool isSelected;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -327,10 +508,9 @@ class _AgentRosterCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(13),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              // Pixel badge avatar
               Container(
                 width: 40,
                 height: 40,
@@ -341,7 +521,7 @@ class _AgentRosterCard extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  agent.name[0],
+                  agent.name.isNotEmpty ? agent.name[0] : '?',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -356,37 +536,16 @@ class _AgentRosterCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          agent.name,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
+                        Text(agent.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                         const SizedBox(width: 6),
-                        Text(
-                          agent.role,
-                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                        ),
-                        if (agent.isLeader) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: AppColors.amber.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              'LİDER',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.amber,
-                              ),
-                            ),
+                        Expanded(
+                          child: Text(
+                            agent.role,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
                           ),
-                        ],
+                        ),
                       ],
                     ),
                     const SizedBox(height: 3),
@@ -396,7 +555,7 @@ class _AgentRosterCard extends StatelessWidget {
                           : agent.currentTaskTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: const TextStyle(fontSize: 11.8, color: AppColors.textSecondary),
                     ),
                     const SizedBox(height: 5),
                     Row(
@@ -408,15 +567,15 @@ class _AgentRosterCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
-                            agent.engine,
+                            agent.provider.shortLabel,
                             style: const TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.cyan,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Text(
                           '${agent.formattedTokens} jeton',
                           style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
@@ -426,7 +585,6 @@ class _AgentRosterCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -438,15 +596,14 @@ class _AgentRosterCard extends StatelessWidget {
                     ),
                     child: Text(
                       agent.status.label,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: statusColor,
-                      ),
+                      style: TextStyle(fontSize: 9.2, fontWeight: FontWeight.w800, color: statusColor),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textMuted),
+                  IconButton(
+                    icon: const Icon(Icons.tune_rounded, size: 17, color: AppColors.textMuted),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onEdit,
+                  ),
                 ],
               ),
             ],

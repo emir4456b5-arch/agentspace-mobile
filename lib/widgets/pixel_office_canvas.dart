@@ -27,13 +27,29 @@ class _PixelOfficeCanvasState extends State<PixelOfficeCanvas>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim;
 
-  static const List<Offset> _deskNormalizedPositions = [
-    Offset(0.50, 0.36), // Ada (Leader)
-    Offset(0.22, 0.62), // Nova
-    Offset(0.78, 0.62), // Emre
-    Offset(0.22, 0.85), // Rio
-    Offset(0.78, 0.85), // Sol
-  ];
+  static List<Offset> _positionsForCount(int count) {
+    if (count <= 5) {
+      return const [
+        Offset(0.50, 0.36), // Leader
+        Offset(0.22, 0.62),
+        Offset(0.78, 0.62),
+        Offset(0.22, 0.85),
+        Offset(0.78, 0.85),
+      ];
+    }
+    final list = <Offset>[const Offset(0.50, 0.33)];
+    final rest = count - 1;
+    final cols = rest <= 4 ? 2 : 3;
+    final rows = (rest / cols).ceil();
+    for (int i = 0; i < rest; i++) {
+      final r = i ~/ cols;
+      final c = i % cols;
+      final x = cols == 2 ? (c == 0 ? 0.25 : 0.75) : (0.20 + c * 0.30);
+      final y = 0.56 + (rows == 1 ? 0.14 : (r / (rows - 1)) * 0.30);
+      list.add(Offset(x, y));
+    }
+    return list;
+  }
 
   @override
   void initState() {
@@ -52,8 +68,9 @@ class _PixelOfficeCanvasState extends State<PixelOfficeCanvas>
 
   void _handleTap(TapUpDetails details, Size size) {
     final tap = details.localPosition;
-    for (int i = 0; i < widget.agents.length && i < _deskNormalizedPositions.length; i++) {
-      final pos = _deskNormalizedPositions[i];
+    final positions = _positionsForCount(widget.agents.length);
+    for (int i = 0; i < widget.agents.length && i < positions.length; i++) {
+      final pos = positions[i];
       final center = Offset(pos.dx * size.width, pos.dy * size.height - 16);
       if ((tap - center).distance < 44) {
         widget.onAgentTap(widget.agents[i]);
@@ -94,7 +111,7 @@ class _PixelOfficeCanvasState extends State<PixelOfficeCanvas>
                     selectedAgentId: widget.selectedAgentId,
                     killSwitchActive: widget.killSwitchActive,
                     phase: _anim.value,
-                    deskPositions: _deskNormalizedPositions,
+                    deskPositions: _positionsForCount(widget.agents.length),
                   ),
                 );
               },

@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../services/storage_service.dart';
 import '../state/office_controller.dart';
 import '../theme/app_theme.dart';
 
@@ -40,6 +42,135 @@ class _WorkScreenState extends State<WorkScreen> {
     });
   }
 
+  void _showWorkspaceFiles() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.72,
+        maxChildSize: 0.94,
+        builder: (ctx, sc) => AnimatedBuilder(
+          animation: widget.controller,
+          builder: (ctx, _) {
+            final files = widget.controller.workspaceFiles;
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.folder_copy_rounded, color: AppColors.cyan, size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Proje Dosyaları (${files.length})',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: files.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Henüz üretilmiş dosya yok.',
+                            style: TextStyle(color: AppColors.textMuted),
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: sc,
+                          padding: const EdgeInsets.all(14),
+                          itemCount: files.length,
+                          itemBuilder: (ctx, i) {
+                            final f = files[i];
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceAlt,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.borderSoft),
+                              ),
+                              child: ExpansionTile(
+                                tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                                title: Text(
+                                  f.path,
+                                  style: const TextStyle(
+                                    fontSize: 12.8,
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.cyan,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${f.createdBy} · ${f.taskCode} · ${f.language}',
+                                  style: const TextStyle(fontSize: 10.8, color: AppColors.textMuted),
+                                ),
+                                children: [
+                                  Container(
+                                    width: double.infinity,
+                                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF060A12),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: SelectableText(
+                                      f.content,
+                                      style: const TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 10.8,
+                                        height: 1.4,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Row(
+                                      children: [
+                                        TextButton.icon(
+                                          onPressed: () {
+                                            Clipboard.setData(ClipboardData(text: f.content));
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('${f.path} panoya kopyalandı.')),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.copy_rounded, size: 15),
+                                          label: const Text('Kopyala'),
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: () => StorageService.shareText(f.path, f.content),
+                                          icon: const Icon(Icons.share_rounded, size: 15),
+                                          label: const Text('Paylaş'),
+                                        ),
+                                        const Spacer(),
+                                        IconButton(
+                                          onPressed: () => widget.controller.deleteWorkspaceFile(f.id),
+                                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                                          color: AppColors.red,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   Color _lineColor(LineKind kind) {
     switch (kind) {
       case LineKind.command:
@@ -68,6 +199,7 @@ class _WorkScreenState extends State<WorkScreen> {
     final lines = c.selectedAgentLines;
     final isPausedOrIdle =
         agent.status == AgentStatus.paused || agent.status == AgentStatus.idle;
+    final hasKey = c.resolveConfigForAgent(agent) != null;
 
     return Column(
       children: [
@@ -85,15 +217,10 @@ class _WorkScreenState extends State<WorkScreen> {
               return ChoiceChip(
                 selected: selected,
                 label: Text(a.name),
-                avatar: CircleAvatar(
-                  backgroundColor: a.shirtColor,
-                  radius: 5,
-                ),
+                avatar: CircleAvatar(backgroundColor: a.shirtColor, radius: 5),
                 backgroundColor: AppColors.surface,
                 selectedColor: AppColors.emerald.withValues(alpha: 0.2),
-                side: BorderSide(
-                  color: selected ? AppColors.emerald : AppColors.borderSoft,
-                ),
+                side: BorderSide(color: selected ? AppColors.emerald : AppColors.borderSoft),
                 labelStyle: TextStyle(
                   fontSize: 12.5,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
@@ -106,7 +233,7 @@ class _WorkScreenState extends State<WorkScreen> {
         ),
         const SizedBox(height: 10),
 
-        // Pane usage header card
+        // Pane usage header card + Dosyalar button
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
@@ -123,37 +250,42 @@ class _WorkScreenState extends State<WorkScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${agent.name} · ${agent.engine}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
+                        '${agent.name} · ${agent.provider.shortLabel}${hasKey ? " ✓" : " (demo)"}',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${agent.formattedTokens} jeton · API\'de ~\$${agent.estimatedCost.toStringAsFixed(2)}',
+                        '${agent.formattedTokens} jeton · ~\$${agent.estimatedCost.toStringAsFixed(2)}',
                         style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
                       ),
                     ],
                   ),
                 ),
-                FilledButton.tonalIcon(
+                OutlinedButton.icon(
+                  onPressed: _showWorkspaceFiles,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.cyan,
+                    side: BorderSide(color: AppColors.cyan.withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                  icon: const Icon(Icons.folder_open_rounded, size: 15),
+                  label: Text(
+                    'Dosyalar (${c.workspaceFiles.length})',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton.filledTonal(
                   onPressed: () => c.toggleAgentPause(agent.id),
-                  style: FilledButton.styleFrom(
+                  style: IconButton.styleFrom(
                     backgroundColor: isPausedOrIdle
                         ? AppColors.emerald.withValues(alpha: 0.16)
                         : AppColors.amber.withValues(alpha: 0.16),
                     foregroundColor: isPausedOrIdle ? AppColors.emerald : AppColors.amber,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   ),
                   icon: Icon(
                     isPausedOrIdle ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                    size: 16,
-                  ),
-                  label: Text(
-                    isPausedOrIdle ? 'Devam' : 'Durdur',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    size: 18,
                   ),
                 ),
               ],
@@ -209,8 +341,9 @@ class _WorkScreenState extends State<WorkScreen> {
                   child: lines.isEmpty
                       ? const Center(
                           child: Text(
-                            'Bu ajan için henüz terminal çıktısı yok.',
-                            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                            'Bu ajana terminalden doğrudan görev veya kod komutu gönder.',
+                            style: TextStyle(fontSize: 12.2, color: AppColors.textMuted),
+                            textAlign: TextAlign.center,
                           ),
                         )
                       : ListView.builder(
@@ -222,11 +355,11 @@ class _WorkScreenState extends State<WorkScreen> {
                             final prefix = line.kind == LineKind.command ? r'$ ' : '';
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 7),
-                              child: RichText(
-                                text: TextSpan(
+                              child: SelectableText.rich(
+                                TextSpan(
                                   style: const TextStyle(
                                     fontFamily: 'monospace',
-                                    fontSize: 11.8,
+                                    fontSize: 11.6,
                                     height: 1.4,
                                   ),
                                   children: [
@@ -258,7 +391,11 @@ class _WorkScreenState extends State<WorkScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              for (final quick in ['git status', 'npm test', 'diff özeti', 'rapor üret'])
+              for (final quick in [
+                'Tek dosyalık koyu tema TODO web uygulaması üret',
+                'Proje klasör yapısı öner',
+                'Mevcut kod için test senaryoları yaz',
+              ])
                 Padding(
                   padding: const EdgeInsets.only(right: 7),
                   child: ActionChip(
@@ -285,10 +422,10 @@ class _WorkScreenState extends State<WorkScreen> {
                 child: TextField(
                   controller: _cmdController,
                   onSubmitted: (_) => _send(),
-                  style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
+                  style: const TextStyle(fontSize: 13),
                   decoration: InputDecoration(
-                    hintText: '${agent.name} terminaline komut gönder...',
-                    hintStyle: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                    hintText: '${agent.name} için komut veya kod görevi yaz...',
+                    hintStyle: const TextStyle(fontSize: 12.2, color: AppColors.textMuted),
                     filled: true,
                     fillColor: AppColors.surface,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -327,10 +464,6 @@ class _Dot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
+    return Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
   }
 }
